@@ -2,13 +2,28 @@ require('dotenv').config()
 
 const cors = require('cors')
 const express = require('express')
-const { connectDB, logMongoConnectionError } = require('./config/db')
+const {
+  connectDB,
+  logMongoConnectionError,
+  redactSensitiveValues,
+} = require('./config/db')
 const authRoutes = require('./routes/auth.routes')
 const bugRoutes = require('./routes/bug.routes')
 const healthRoutes = require('./routes/health.routes')
 
 const app = express()
 const port = Number(process.env.PORT || 5000)
+function redactDiagnostic(value) {
+  let diagnostic = redactSensitiveValues(value)
+  const jwtSecret = process.env.JWT_SECRET
+
+  if (jwtSecret) {
+    diagnostic = diagnostic.split(jwtSecret).join('[REDACTED_JWT_SECRET]')
+  }
+
+  return diagnostic
+}
+
 const allowedOrigins = new Set([
   'http://localhost:5173',
   ...(process.env.CLIENT_URL || '')
@@ -41,7 +56,11 @@ app.use((error, req, res, next) => {
   const statusCode = error.statusCode || error.status || 500
 
   if (statusCode >= 500) {
-    console.error('Request failed:', error.name)
+    console.error(`Request failed: ${redactDiagnostic(error.name || 'Error')}`)
+    console.error(`Error message: ${redactDiagnostic(error.message || 'No message provided.')}`)
+    if (error.stack) {
+      console.error(`Error stack:\n${redactDiagnostic(error.stack)}`)
+    }
   }
 
   const response = {

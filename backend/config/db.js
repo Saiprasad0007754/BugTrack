@@ -95,4 +95,4 @@ async function connectDB() {
   console.log('MongoDB connected successfully.')
 }
 
-module.exports = { connectDB, logMongoConnectionError }
+module.exports = { connectDB, logMongoConnectionError, redactSensitiveValues }
